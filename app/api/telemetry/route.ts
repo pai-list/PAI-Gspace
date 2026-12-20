@@ -4,7 +4,7 @@ export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 const PROBES = [
-  { id: "pi_kyc_verify", name: "Pi KYC Verifier", layer: "L2 Identity", color: "#10b981", url: "https://skills.axiomid.app/api/telemetry" },
+  { id: "pi_kyc_verify", name: "Pi KYC Verifier", layer: "L2 Identity", color: "#10b981", url: "https://skills.axiomid.app/llms.txt" },
   { id: "pi_wallet_pay", name: "Pi Payment Escrow", layer: "L7 Labor", color: "#fbbf24", url: "https://earn.axiomid.app" },
   { id: "aip_tok_issue", name: "AIP Zero-Key Vault", layer: "L2 Security", color: "#c084fc", url: "https://aip.axiomid.app" },
   { id: "memory_recall", name: "7-Layer Memory Graph", layer: "L5 Memory", color: "#38bdf8", url: "https://mcp.axiomid.app/api/telemetry" },
@@ -31,7 +31,7 @@ async function probe(url: string, timeoutMs = 3000, parseJson = false): Promise<
 
 export async function GET() {
   const results = await Promise.all(
-    PROBES.map((p, idx) => probe(p.url, 3000, idx === 0 || idx === 3)),
+    PROBES.map((p, idx) => probe(p.url, 3000, idx === 3)),
   );
 
   const skillsPayload = results[0]?.json as {
