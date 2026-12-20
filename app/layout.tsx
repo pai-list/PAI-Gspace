@@ -1,30 +1,86 @@
 import React, { type ReactNode } from 'react'
 import type { Metadata, Viewport } from 'next'
-import { Space_Grotesk, JetBrains_Mono } from 'next/font/google'
-import Script from 'next/script'
+import { IBM_Plex_Sans_Arabic, JetBrains_Mono, Space_Grotesk } from 'next/font/google'
 import { ThemeProvider } from 'next-themes'
 import './globals.css'
+
 const grotesk = Space_Grotesk({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-space',
 })
+
 const jetBrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-jetbrains',
 })
 
+const ibmPlexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-arabic',
+})
+
+const title = 'PAI Gspace — Global Workspace | مساحة العمل العالمية'
+const description =
+  'Real-time Global Workspace Theory (GWT) consciousness bus, live edge latency telemetry, and *.axiomid.app sovereign protocol constellation — EN / AR / ZH / HI.'
+
 export const metadata: Metadata = {
+  metadataBase: new URL('https://gspace.axiomid.app'),
   title: {
-    default: 'PAI Gspace — Global Workspace',
+    default: title,
     template: '%s | PAI Gspace',
   },
-  description: 'PAI Gspace — Global Workspace for monitoring, collaboration, and secure AI teams',
-  keywords: ['PAI', 'AI agents', 'workspace', 'collaboration', 'Pi Network', 'ADP', 'AxiomID'],
-  authors: [{ name: 'PAI Team', url: 'https://axiomid.app' }],
-  creator: 'PAI Team',
+  description,
+  applicationName: 'PAI Gspace',
+  category: 'technology',
+  keywords: [
+    'PAI Gspace',
+    'Global Workspace',
+    'AxiomID',
+    'AuraOS',
+    'AI agents',
+    'Pi Network',
+    'MCP',
+    'Edge Telemetry',
+  ],
+  authors: [{ name: 'PAI Universe', url: 'https://www.axiomid.app' }],
+  creator: 'PAI Universe',
   publisher: 'PAI Universe',
+  manifest: '/manifest.webmanifest',
+  alternates: {
+    canonical: 'https://gspace.axiomid.app',
+  },
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    shortcut: ['/icon.svg'],
+    apple: [{ url: '/apple-icon', sizes: '180x180', type: 'image/png' }],
+  },
+  openGraph: {
+    title,
+    description,
+    url: 'https://gspace.axiomid.app',
+    siteName: 'PAI Gspace',
+    type: 'website',
+    locale: 'en_US',
+    alternateLocale: ['ar_SA', 'zh_CN', 'hi_IN'],
+    images: [
+      {
+        url: '/opengraph-image',
+        width: 1200,
+        height: 630,
+        alt: 'PAI Gspace — Global Workspace Mesh on gspace.axiomid.app',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title,
+    description,
+    images: ['/opengraph-image'],
+  },
   robots: {
     index: true,
     follow: true,
@@ -41,9 +97,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
+    { media: '(prefers-color-scheme: light)', color: '#030712' },
+    { media: '(prefers-color-scheme: dark)', color: '#030712' },
   ],
 }
 
@@ -54,30 +111,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${grotesk.variable} ${jetBrainsMono.variable} antialiased bg-gray-50 text-gray-900 dark:bg-slate-950 dark:text-gray-100 min-h-screen`}>
-        <Script
-          id="speed-insights"
-          strategy="lazyOnload"
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.si = window.si || function(){(si.q=si.q||[]).push(arguments)};
-            `,
-          }}
-        />
-        <Script
-          id="service-worker"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').catch(function() {});
-                });
-              }
-            `,
-          }}
-        />
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <body
+        className={`${grotesk.variable} ${jetBrainsMono.variable} ${ibmPlexArabic.variable} antialiased bg-[#030712] text-slate-100 min-h-screen`}
+      >
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           {children}
         </ThemeProvider>
       </body>

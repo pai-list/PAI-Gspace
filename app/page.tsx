@@ -456,6 +456,7 @@ export default function HomePage() {
   const [category, setCategory] = useState<ProtocolCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [centerboardData, setCenterboardData] = useState<TelemetryPayload | null>(null);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [autoPoll, setAutoPoll] = useState(true);
   const [probeState, setProbeState] = useState<{
@@ -475,23 +476,9 @@ export default function HomePage() {
       const res = await fetch('/api/telemetry', { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setCenterboardData((await res.json()) as TelemetryPayload);
-    } catch {
-      setCenterboardData({
-        globalWorkspace: {
-          attention: 94,
-          consciousness: 'ACTIVE',
-          activeAgents: 6,
-          degraded: false,
-        },
-        skills: MONITORED_SKILLS.map((s, idx) => ({
-          ...s,
-          latency: 14 + idx * 5,
-          calls: 1,
-          errors: 0,
-          up: true,
-        })),
-        timestamp: new Date().toISOString(),
-      });
+      setTelemetryError(null);
+    } catch (err) {
+      setTelemetryError(err instanceof Error ? err.message : 'Telemetry endpoint unreachable');
     } finally {
       setSyncing(false);
     }
@@ -610,8 +597,8 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <Link href="/" className="group flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/40 bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 text-cyan-300 shadow-[0_0_24px_rgba(0,240,255,0.22)] transition-transform group-hover:scale-105">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/25 bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 text-white shadow-[0_8px_24px_rgba(34,211,238,0.28)] transition-transform group-hover:scale-105">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
                   <circle cx="12" cy="12" r="8.5" />
                   <ellipse cx="12" cy="12" rx="8.5" ry="3.4" transform="rotate(-24 12 12)" />
                   <circle cx="12" cy="12" r="2.2" fill="currentColor" />
@@ -686,6 +673,23 @@ export default function HomePage() {
       </header>
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8" dir={isAr ? 'rtl' : 'ltr'}>
+        {telemetryError && (
+          <div
+            role="alert"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-sm text-rose-200 backdrop-blur-xl"
+          >
+            <span className="font-mono text-xs">
+              Live telemetry unavailable ({telemetryError}) — displaying last verified state with zero mock fallback.
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadTelemetry()}
+              className="rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 py-1 font-mono text-xs text-white hover:bg-rose-500/30"
+            >
+              {t.syncNow}
+            </button>
+          </div>
+        )}
         {/* Hero & Top Telemetry Strip */}
         <section className="mb-10" aria-labelledby="hero-heading">
           <div className="mb-8 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
