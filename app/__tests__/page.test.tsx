@@ -57,13 +57,16 @@ describe('PAI Gspace Global Workspace Test Suite', () => {
     expect(pageSource).toContain("title: 'ग्लोबल वर्कस्पेस (Gspace)'");
   });
 
-  it('verifies trust score calculation and metrics', () => {
-    const metrics = {
-      trustScore: 100,
-      mechanisticVerification: true,
-      zeroBlackBox: true,
-    };
-    expect(metrics.trustScore).toBe(100);
-    expect(metrics.mechanisticVerification).toBe(true);
+  it('enforces zero mock fallbacks and supports AuraOS embed + language sync', () => {
+    expect(pageSource).not.toContain('?? 96');
+    expect(pageSource).not.toContain(": '5/5'");
+    expect(pageSource).not.toContain("?? '100.0'");
+    expect(pageSource).not.toContain("?? '0.0'");
+    expect(pageSource).not.toContain("|| 'ACTIVE'");
+    expect(pageSource).not.toContain('?? 6');
+    expect(pageSource).not.toContain('?? true');
+    expect(pageSource).not.toContain('!gatewayDegraded : true');
+    expect(pageSource).toContain("params.has('embed')");
+    expect(pageSource).toContain('AURA_LANG_CHANGE');
   });
 });

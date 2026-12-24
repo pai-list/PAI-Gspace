@@ -14,6 +14,7 @@ const PROBES = [
 
 interface ProbeResult {
   ok: boolean;
+  httpStatus: number;
   latencyMs: number;
   json?: unknown;
 }
@@ -23,9 +24,9 @@ async function probe(url: string, timeoutMs = 3000, parseJson = false): Promise<
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), method: "GET", cache: "no-store" });
     const json = parseJson && res.ok ? await res.json().catch(() => undefined) : undefined;
-    return { ok: res.ok, latencyMs: Math.max(1, Date.now() - start), json };
+    return { ok: res.ok, httpStatus: res.status, latencyMs: Math.max(1, Date.now() - start), json };
   } catch {
-    return { ok: false, latencyMs: Math.max(1, Date.now() - start) };
+    return { ok: false, httpStatus: 0, latencyMs: Math.max(1, Date.now() - start) };
   }
 }
 
@@ -34,34 +35,23 @@ export async function GET() {
     PROBES.map((p, idx) => probe(p.url, 3000, idx === 3)),
   );
 
-  const skillsPayload = results[0]?.json as {
-    totalCalls?: number;
-    totalErrors?: number;
-    skills?: Array<{ name: string; calls: number; errors: number }>;
-  } | undefined;
-
   const mcpPayload = results[3]?.json as {
     totalCalls?: number;
     errors?: number;
     byTool?: Record<string, number>;
   } | undefined;
 
-  const skillStatsMap = new Map<string, { calls: number; errors: number }>();
-  for (const s of skillsPayload?.skills ?? []) {
-    skillStatsMap.set(s.name, { calls: s.calls ?? 0, errors: s.errors ?? 0 });
-  }
   const mcpByTool = mcpPayload?.byTool ?? {};
 
   const skills = PROBES.slice(0, 5).map((p, i) => {
-    const skillStat = skillStatsMap.get(p.id);
-    const mcpCalls = mcpByTool[p.id] ?? 0;
-    const calls = (skillStat?.calls ?? 0) + mcpCalls;
-    const errors = (skillStat?.errors ?? 0) + (results[i].ok ? 0 : 1);
+    const calls = mcpByTool[p.id] ?? 0;
+    const errors = results[i].ok ? 0 : 1;
     return {
       id: p.id,
       name: p.name,
       layer: p.layer,
       status: results[i].ok ? "ALIVE" : "DOWN",
+      httpStatus: results[i].httpStatus,
       color: p.color,
       latency: results[i].latencyMs,
       calls,
@@ -70,21 +60,21 @@ export async function GET() {
     };
   });
 
-  const gateway = results[5];
   const healthy = results.filter((r) => r.ok).length;
-  const healthRatio = healthy / PROBES.length;
-  const totalInvocations = (skillsPayload?.totalCalls ?? 0) + (mcpPayload?.totalCalls ?? 0);
-  const totalErrors = (skillsPayload?.totalErrors ?? 0) + (mcpPayload?.errors ?? 0);
-  const successRate = totalInvocations > 0 ? Math.max(0, 1 - totalErrors / totalInvocations) : 1;
-  const attention = Math.max(0, Math.min(100, Math.round(healthRatio * 75 + successRate * 25)));
+  const totalProbes = PROBES.length;
+  const attention = Math.round((healthy / totalProbes) * 100);
+  const consciousness =
+    healthy === totalProbes ? "ACTIVE" : healthy > 0 ? "DEGRADED" : "OFFLINE";
+  const totalInvocations = mcpPayload?.totalCalls ?? 0;
 
   return NextResponse.json(
     {
       globalWorkspace: {
         attention,
-        consciousness: gateway.ok ? "ACTIVE" : "DEGRADED",
+        consciousness,
         activeAgents: healthy,
-        degraded: !gateway.ok,
+        totalProbes,
+        degraded: healthy < totalProbes,
         totalInvocations,
       },
       skills,

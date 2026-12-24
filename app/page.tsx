@@ -305,6 +305,9 @@ const COPY: Record<
     uptime: string;
     live: string;
     degraded: string;
+    checking: string;
+    unavailable: string;
+    portal: string;
     selectSkill: string;
     protocolsCount: string;
     lastUpdated: string;
@@ -324,7 +327,7 @@ const COPY: Record<
     syncing: 'Syncing…',
     autoPollOn: '3s Live Poll',
     autoPollPaused: 'Poll Paused',
-    searchPlaceholder: 'Filter 16 live *.axiomid.app protocols, layers, or codes…',
+    searchPlaceholder: 'Filter 16 *.axiomid.app protocols, layers, or codes…',
     protocols: 'Sovereign Protocol Constellation',
     skills: 'Mounted Skills Inspector',
     centerboard: 'Centerboard (GWT Consciousness Bus)',
@@ -334,10 +337,13 @@ const COPY: Record<
     uptime: 'Mesh Availability',
     live: 'LIVE',
     degraded: 'DEGRADED',
+    checking: 'CHECKING',
+    unavailable: 'UNAVAILABLE',
+    portal: 'PORTAL',
     selectSkill: 'Select a skill to inspect live probe telemetry',
-    protocolsCount: 'portals active',
+    protocolsCount: 'portals listed',
     lastUpdated: 'Last pulse',
-    now: 'Live',
+    now: 'Pending',
     openPortal: 'Open Portal ↗',
     probeRunnerTitle: 'Interactive Edge Probe Runner',
     runProbe: 'Run Probe',
@@ -352,7 +358,7 @@ const COPY: Record<
     syncing: 'جارٍ المزامنة…',
     autoPollOn: 'تحديث كل 3 ث',
     autoPollPaused: 'التحديث متوقف',
-    searchPlaceholder: 'ابحث في 16 بوابة وبروتوكولاً حياً عبر *.axiomid.app…',
+    searchPlaceholder: 'ابحث في 16 بوابة وبروتوكولاً عبر *.axiomid.app…',
     protocols: 'كوكبة البروتوكولات السيادية',
     skills: 'مفتش المهارات المثبتة',
     centerboard: 'اللوحة المركزية (ناقل الوعي GWT)',
@@ -362,10 +368,13 @@ const COPY: Record<
     uptime: 'توافر الشبكة',
     live: 'مباشر',
     degraded: 'متدهور',
+    checking: 'جارٍ الفحص',
+    unavailable: 'غير متاح',
+    portal: 'بوابة',
     selectSkill: 'اختر مهارة لفحص قياساتها الحية',
-    protocolsCount: 'بوابة نشطة',
+    protocolsCount: 'بوابة مدرجة',
     lastUpdated: 'آخر نبضة',
-    now: 'الآن',
+    now: 'قيد الانتظار',
     openPortal: 'فتح البوابة ↗',
     probeRunnerTitle: 'منفّذ فحوصات الحافة التفاعلي',
     runProbe: 'تشغيل الفحص',
@@ -390,10 +399,13 @@ const COPY: Record<
     uptime: '网络可用性',
     live: '实时在线',
     degraded: '降级',
+    checking: '探测中',
+    unavailable: '不可用',
+    portal: '门户',
     selectSkill: '选择一项技能查看实时探针遥测',
-    protocolsCount: '个活跃门户',
+    protocolsCount: '个门户',
     lastUpdated: '最近脉冲',
-    now: '刚刚',
+    now: '等待中',
     openPortal: '打开门户 ↗',
     probeRunnerTitle: '交互式边缘探针控制台',
     runProbe: '运行探针',
@@ -408,7 +420,7 @@ const COPY: Record<
     syncing: 'सिंक हो रहा है…',
     autoPollOn: '3s लाइव पोल',
     autoPollPaused: 'पोल रुका हुआ',
-    searchPlaceholder: '16 लाइव *.axiomid.app प्रोटोकॉल या लेयर खोजें…',
+    searchPlaceholder: '16 *.axiomid.app प्रोटोकॉल या लेयर खोजें…',
     protocols: 'सॉवरेन प्रोटोकॉल तारामंडल',
     skills: 'माउंटेड कौशल निरीक्षक',
     centerboard: 'सेंटरबोर्ड (GWT चेतना बस)',
@@ -418,10 +430,13 @@ const COPY: Record<
     uptime: 'मेश उपलब्धता',
     live: 'लाइव',
     degraded: 'डिग्रेडेड',
+    checking: 'जाँच जारी',
+    unavailable: 'अनुपलब्ध',
+    portal: 'पोर्टल',
     selectSkill: 'लाइव टेलीमेट्री देखने के लिए कौशल चुनें',
-    protocolsCount: 'सक्रिय पोर्टल',
+    protocolsCount: 'पोर्टल सूचीबद्ध',
     lastUpdated: 'अंतिम पल्स',
-    now: 'अभी',
+    now: 'प्रतीक्षा',
     openPortal: 'पोर्टल खोलें ↗',
     probeRunnerTitle: 'इंटरैक्टिव एज प्रोब रनर',
     runProbe: 'प्रोब चलाएं',
@@ -435,6 +450,7 @@ interface TelemetryPayload {
     attention?: number;
     consciousness?: string;
     activeAgents?: number;
+    totalProbes?: number;
     degraded?: boolean;
   };
   skills?: Array<{
@@ -442,6 +458,7 @@ interface TelemetryPayload {
     name?: string;
     layer?: string;
     status?: string;
+    httpStatus?: number;
     latency: number;
     calls: number;
     errors: number;
@@ -450,8 +467,23 @@ interface TelemetryPayload {
   timestamp?: string;
 }
 
+function isLocale(val: string | null | undefined): val is Locale {
+  return val === 'en' || val === 'ar' || val === 'zh' || val === 'hi';
+}
+
+function isTrustedOrigin(origin: string): boolean {
+  if (typeof window !== 'undefined' && origin === window.location.origin) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.hostname === 'axiomid.app' || parsed.hostname.endsWith('.axiomid.app');
+  } catch {
+    return false;
+  }
+}
+
 export default function HomePage() {
   const [lang, setLang] = useState<Locale>('en');
+  const [isEmbedded, setIsEmbedded] = useState(false);
   const [selectedSkill, setSelectedSkill] = useState<string>('pi_kyc_verify');
   const [category, setCategory] = useState<ProtocolCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -469,6 +501,27 @@ export default function HomePage() {
 
   const isAr = lang === 'ar';
   const t = COPY[lang];
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('embed')) {
+      setIsEmbedded(true);
+    }
+    const qpLang = params.get('lang');
+    if (isLocale(qpLang)) {
+      setLang(qpLang);
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (!isTrustedOrigin(event.origin)) return;
+      const data = event.data as { type?: string; language?: string } | null;
+      if (data?.type === 'AURA_LANG_CHANGE' && isLocale(data.language)) {
+        setLang(data.language);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   const loadTelemetry = useCallback(async () => {
     setSyncing(true);
@@ -551,16 +604,20 @@ export default function HomePage() {
     totalProbeErrors !== null && probedSkills && probedSkills.length > 0
       ? ((totalProbeErrors / probedSkills.length) * 100).toFixed(1)
       : null;
-  const gatewayDegraded = Boolean(centerboardData?.globalWorkspace?.degraded);
+  const gatewayDegraded = centerboardData?.globalWorkspace?.degraded;
+  const consciousnessState =
+    centerboardData?.globalWorkspace?.consciousness ?? (telemetryError ? t.unavailable : t.checking);
+  const totalProbes = centerboardData?.globalWorkspace?.totalProbes ?? null;
+  const activeMeshNodes = centerboardData?.globalWorkspace?.activeAgents ?? null;
   const upCount = probedSkills ? probedSkills.filter((s) => s.up ?? s.errors === 0).length : 0;
   const uptimePct =
     probedSkills && probedSkills.length > 0
       ? ((upCount / probedSkills.length) * 100).toFixed(1)
       : null;
-  const attentionScore = Math.max(
-    0,
-    Math.min(100, Math.round(centerboardData?.globalWorkspace?.attention ?? 96)),
-  );
+  const attentionScore =
+    centerboardData?.globalWorkspace?.attention != null
+      ? Math.max(0, Math.min(100, Math.round(centerboardData.globalWorkspace.attention)))
+      : null;
 
   const skillUp = (skillId?: string): boolean | null => {
     if (!skillId || !probedSkills) return null;
@@ -576,7 +633,12 @@ export default function HomePage() {
     : t.now;
 
   return (
-    <div className="relative min-h-screen bg-[#030712] text-slate-100 selection:bg-cyan-500/30">
+    <div
+      dir={isAr ? 'rtl' : 'ltr'}
+      className={`relative min-h-screen overflow-x-hidden bg-[#030712] text-slate-100 selection:bg-cyan-500/30 ${
+        isAr ? 'font-[var(--font-arabic)]' : ''
+      }`}
+    >
       {/* Ambient Sovereign Aurora Backdrop */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -top-32 left-1/4 h-[30rem] w-[30rem] rounded-full bg-cyan-500/12 blur-3xl" />
@@ -594,42 +656,47 @@ export default function HomePage() {
 
       {/* Top Glass Header */}
       <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-[#030712]/85 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="group flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/25 bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 text-white shadow-[0_8px_24px_rgba(34,211,238,0.28)] transition-transform group-hover:scale-105">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <Link href="/" className="group flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 text-white shadow-[0_8px_24px_rgba(34,211,238,0.28)] transition-transform group-hover:scale-105">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
                   <circle cx="12" cy="12" r="8.5" />
                   <ellipse cx="12" cy="12" rx="8.5" ry="3.4" transform="rotate(-24 12 12)" />
                   <circle cx="12" cy="12" r="2.2" fill="currentColor" />
                 </svg>
               </div>
-              <div>
-                <div className="flex items-center gap-2 font-bold tracking-wider text-white">
-                  <span>PAI GSPACE</span>
-                  <span className="rounded-md border border-cyan-400/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2 font-bold tracking-wider text-white text-sm sm:text-base">
+                  <span className="truncate">PAI GSPACE</span>
+                  <span className="shrink-0 rounded-md border border-cyan-400/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[9px] sm:text-[10px] text-cyan-300">
                     GWT v3.0
                   </span>
                 </div>
-                <div className="font-mono text-[11px] text-slate-400">gspace.axiomid.app · Global Workspace Mesh</div>
+                <div className="hidden sm:block truncate font-mono text-[11px] text-slate-400">
+                  gspace.axiomid.app · Global Workspace Mesh
+                </div>
               </div>
             </Link>
 
-            <a
-              href="https://www.axiomid.app"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs text-slate-300 transition-colors hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-cyan-200"
-            >
-              {t.backToAura}
-            </a>
+            {!isEmbedded && (
+              <a
+                href="https://www.axiomid.app"
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 sm:px-3 py-1 font-mono text-[11px] sm:text-xs text-slate-300 transition-colors hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-cyan-200"
+              >
+                <span className="sm:hidden">← AuraOS</span>
+                <span className="hidden sm:inline">{t.backToAura}</span>
+              </a>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void loadTelemetry()}
               disabled={syncing}
               data-testid="gspace-sync-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 font-mono text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-500/25 disabled:opacity-50"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 font-mono text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-500/25 disabled:opacity-50"
             >
               <span className={`inline-block h-2 w-2 rounded-full bg-cyan-300 ${syncing ? 'animate-ping' : ''}`} />
               {syncing ? t.syncing : t.syncNow}
@@ -639,7 +706,7 @@ export default function HomePage() {
               type="button"
               onClick={() => setAutoPoll((p) => !p)}
               aria-pressed={autoPoll}
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs transition-colors ${
+              className={`hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs transition-colors ${
                 autoPoll
                   ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
                   : 'border-white/15 bg-white/5 text-slate-400 hover:text-white'
@@ -650,7 +717,7 @@ export default function HomePage() {
             </button>
 
             <div
-              className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1"
+              className="flex items-center gap-0.5 sm:gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5 sm:p-1"
               role="group"
               aria-label="Language selector"
             >
@@ -660,7 +727,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => setLang(l)}
                   aria-pressed={lang === l}
-                  className={`rounded-lg px-2.5 py-1 font-mono text-xs transition-colors ${
+                  className={`min-h-[30px] rounded-lg px-2 sm:px-2.5 py-1 font-mono text-[11px] sm:text-xs transition-colors ${
                     lang === l ? 'bg-cyan-500/25 font-semibold text-cyan-200' : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -672,7 +739,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8" dir={isAr ? 'rtl' : 'ltr'}>
+      <main className={`relative z-10 mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 ${isEmbedded ? 'py-4 sm:py-6' : 'py-6 sm:py-8'}`}>
         {telemetryError && (
           <div
             role="alert"
@@ -704,115 +771,153 @@ export default function HomePage() {
               <p className="max-w-3xl text-base leading-relaxed text-slate-300 sm:text-lg">{t.subtitle}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-4 backdrop-blur-xl">
-                <div className="font-mono text-xs text-slate-400">{t.latency}</div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-cyan-300">{avgLatencyMs ?? '—'}</span>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-3 sm:p-4 backdrop-blur-xl min-w-0">
+                <div className="truncate font-mono text-[11px] sm:text-xs text-slate-400">{t.latency}</div>
+                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-cyan-300">{avgLatencyMs ?? '—'}</span>
                   <span className="font-mono text-xs text-slate-400">{avgLatencyMs !== null ? 'ms' : ''}</span>
                 </div>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-4 backdrop-blur-xl">
-                <div className="font-mono text-xs text-slate-400">{t.throughput}</div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-white">{probedSkills ? `${upCount}/${probedSkills.length}` : '5/5'}</span>
-                  <span className="font-mono text-xs text-emerald-400">probes</span>
+              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-3 sm:p-4 backdrop-blur-xl min-w-0">
+                <div className="truncate font-mono text-[11px] sm:text-xs text-slate-400">{t.throughput}</div>
+                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-white">
+                    {probedSkills ? `${upCount}/${probedSkills.length}` : '—'}
+                  </span>
+                  {probedSkills && <span className="font-mono text-[11px] text-emerald-400">probes</span>}
                 </div>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-4 backdrop-blur-xl">
-                <div className="font-mono text-xs text-slate-400">{t.errors}</div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-white">{errorRatePct ?? '0.0'}</span>
-                  <span className="font-mono text-xs text-slate-400">%</span>
+              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-3 sm:p-4 backdrop-blur-xl min-w-0">
+                <div className="truncate font-mono text-[11px] sm:text-xs text-slate-400">{t.errors}</div>
+                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-white">{errorRatePct ?? '—'}</span>
+                  {errorRatePct !== null && <span className="font-mono text-xs text-slate-400">%</span>}
                 </div>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-4 backdrop-blur-xl">
-                <div className="font-mono text-xs text-slate-400">{t.uptime}</div>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-emerald-300">{uptimePct ?? '100.0'}</span>
-                  <span className="font-mono text-xs text-slate-400">%</span>
+              <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-3 sm:p-4 backdrop-blur-xl min-w-0">
+                <div className="truncate font-mono text-[11px] sm:text-xs text-slate-400">{t.uptime}</div>
+                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-emerald-300">{uptimePct ?? '—'}</span>
+                  {uptimePct !== null && <span className="font-mono text-xs text-slate-400">%</span>}
                 </div>
               </div>
             </div>
           </div>
 
           {/* Centerboard + Mounted Skills Inspector */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-slate-900/70 p-6 backdrop-blur-xl lg:col-span-2">
+          <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
+            <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:p-6 backdrop-blur-xl lg:col-span-2 min-w-0">
               <div>
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold text-white">{t.centerboard}</h2>
-                  <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs text-slate-400">
+                <div className="mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base sm:text-lg font-semibold text-white">{t.centerboard}</h2>
+                  <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[11px] sm:text-xs text-slate-400 tabular-nums">
                     {t.lastUpdated}: {pulseTime}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-4">
+                <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-3.5 sm:p-4">
                     <div className="font-mono text-xs text-cyan-300">Attention Focus</div>
-                    <div className="mt-1 text-3xl font-bold text-white">{attentionScore}%</div>
+                    <div className="mt-1 text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                      {attentionScore !== null ? `${attentionScore}%` : '—'}
+                    </div>
                     <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500"
-                        style={{ width: `${attentionScore}%` }}
+                        style={{ width: `${attentionScore ?? 0}%` }}
                       />
                     </div>
-                    <div className="mt-1.5 font-mono text-[11px] text-slate-400">Global Workspace Capacity</div>
+                    <div className="mt-1.5 font-mono text-[11px] text-slate-400">Live Edge Probe Health</div>
                   </div>
 
-                  <div className="rounded-2xl border border-purple-400/25 bg-purple-500/10 p-4">
+                  <div className="rounded-2xl border border-purple-400/25 bg-purple-500/10 p-3.5 sm:p-4">
                     <div className="font-mono text-xs text-purple-300">Consciousness State</div>
-                    <div className="mt-1 text-3xl font-bold text-white">
-                      {centerboardData?.globalWorkspace?.consciousness || 'ACTIVE'}
+                    <div className="mt-1 text-2xl sm:text-3xl font-bold text-white truncate">
+                      {consciousnessState}
                     </div>
-                    <div className="mt-3 flex items-center gap-1.5 font-mono text-[11px] text-emerald-300">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                      GWT Broadcast Synchronized
+                    <div
+                      className={`mt-3 flex items-center gap-1.5 font-mono text-[11px] ${
+                        consciousnessState === 'ACTIVE'
+                          ? 'text-emerald-300'
+                          : consciousnessState === 'DEGRADED' || telemetryError
+                            ? 'text-rose-300'
+                            : 'text-amber-300'
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          consciousnessState === 'ACTIVE'
+                            ? 'bg-emerald-400'
+                            : consciousnessState === 'DEGRADED' || telemetryError
+                              ? 'bg-rose-400'
+                              : 'bg-amber-400 animate-pulse'
+                        }`}
+                      />
+                      {consciousnessState === 'ACTIVE'
+                        ? 'All Probes Synchronized'
+                        : telemetryError
+                          ? 'Telemetry Unreachable'
+                          : consciousnessState === 'DEGRADED'
+                            ? 'Partial Probe Degradation'
+                            : 'Awaiting First Probe'}
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4">
+                  <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-3.5 sm:p-4">
                     <div className="font-mono text-xs text-amber-300">Active Mesh Nodes</div>
-                    <div className="mt-1 text-3xl font-bold text-white">
-                      {centerboardData?.globalWorkspace?.activeAgents ?? 6} / 6
+                    <div className="mt-1 text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                      {activeMeshNodes !== null && totalProbes !== null
+                        ? `${activeMeshNodes} / ${totalProbes}`
+                        : '—'}
                     </div>
-                    <div className="mt-3 font-mono text-[11px] text-slate-400">16 *.axiomid.app Portals Linked</div>
+                    <div className="mt-3 font-mono text-[11px] text-slate-400">16 *.axiomid.app Portals Listed</div>
                   </div>
                 </div>
               </div>
 
               {/* Selected Skill Deep Telemetry */}
-              <div className="mt-6 rounded-2xl border border-cyan-400/20 bg-slate-950/70 p-4">
+              <div className="mt-5 sm:mt-6 rounded-2xl border border-cyan-400/20 bg-slate-950/70 p-3.5 sm:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: selectedSkillMeta?.color ?? '#00f0ff' }}
                     />
-                    <span className="font-mono text-xs font-semibold text-cyan-300">
+                    <span className="font-mono text-xs font-semibold text-cyan-300 truncate">
                       {selectedSkillMeta?.name ?? selectedSkill}
                     </span>
                     <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-slate-300">
                       {selectedSkillMeta?.layer}
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-slate-400">Target: {selectedSkillMeta?.target}</span>
+                  <span className="truncate font-mono text-[11px] text-slate-400">Target: {selectedSkillMeta?.target}</span>
                 </div>
                 {selectedSkillData ? (
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
-                      <div className="text-lg font-bold text-cyan-300">{selectedSkillData.latency}ms</div>
-                      <div className="font-mono text-[11px] text-slate-400">Edge RTT</div>
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+                    <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-2.5 min-w-0">
+                      <div className="text-sm sm:text-lg font-bold text-cyan-300 tabular-nums truncate">
+                        {selectedSkillData.latency}ms
+                      </div>
+                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">Edge RTT</div>
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
-                      <div className="text-lg font-bold text-emerald-300">
+                    <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-2.5 min-w-0">
+                      <div
+                        className={`text-sm sm:text-lg font-bold truncate ${
+                          selectedSkillData.up !== false && selectedSkillData.errors === 0
+                            ? 'text-emerald-300'
+                            : 'text-rose-300'
+                        }`}
+                      >
                         {selectedSkillData.up !== false && selectedSkillData.errors === 0 ? 'ALIVE' : 'DEGRADED'}
                       </div>
-                      <div className="font-mono text-[11px] text-slate-400">Probe Status</div>
+                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">Probe Status</div>
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
-                      <div className="text-lg font-bold text-white">{selectedSkillData.errors}</div>
-                      <div className="font-mono text-[11px] text-slate-400">Errors</div>
+                    <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-2.5 min-w-0">
+                      <div className="text-sm sm:text-lg font-bold text-white tabular-nums">
+                        {selectedSkillData.errors}
+                      </div>
+                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">Errors</div>
                     </div>
                   </div>
                 ) : (
@@ -822,12 +927,12 @@ export default function HomePage() {
             </div>
 
             {/* Mounted Skills Inspector List */}
-            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 backdrop-blur-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-white">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:p-6 backdrop-blur-xl min-w-0">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h2 className="text-base sm:text-lg font-semibold text-white">
                   {t.skills} ({MONITORED_SKILLS.length})
                 </h2>
-                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs text-emerald-300">
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] sm:text-xs text-emerald-300">
                   MOUNTED
                 </span>
               </div>
@@ -835,13 +940,13 @@ export default function HomePage() {
                 {MONITORED_SKILLS.map((skill) => {
                   const isSelected = selectedSkill === skill.id;
                   const data = probedSkills?.find((s) => s.id === skill.id);
-                  const up = data ? (data.up ?? data.errors === 0) : true;
+                  const up: boolean | null = data ? (data.up ?? data.errors === 0) : null;
                   return (
                     <button
                       key={skill.id}
                       type="button"
                       onClick={() => setSelectedSkill(skill.id)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-all ${
                         isSelected
                           ? 'border-cyan-400/50 bg-cyan-500/15 shadow-[0_0_20px_rgba(0,240,255,0.14)]'
                           : 'border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.07]'
@@ -857,12 +962,26 @@ export default function HomePage() {
                           <div className="truncate text-sm font-medium text-white">{skill.name}</div>
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
+                      <div className="shrink-0 text-end tabular-nums">
                         <div className="font-mono text-xs font-semibold text-white">
                           {data ? `${data.latency}ms` : '—'}
                         </div>
-                        <div className={`font-mono text-[10px] ${up ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {up ? '● ALIVE' : '● DOWN'}
+                        <div
+                          className={`font-mono text-[10px] ${
+                            up === true
+                              ? 'text-emerald-400'
+                              : up === false || telemetryError
+                                ? 'text-rose-400'
+                                : 'text-amber-300'
+                          }`}
+                        >
+                          {up === true
+                            ? '● ALIVE'
+                            : up === false
+                              ? '● DOWN'
+                              : telemetryError
+                                ? '● OFFLINE'
+                                : '○ PROBING'}
                         </div>
                       </div>
                     </button>
@@ -874,25 +993,25 @@ export default function HomePage() {
         </section>
 
         {/* 16-Protocol Searchable & Categorized Constellation */}
-        <section className="mb-12" aria-labelledby="protocols-heading">
-          <div className="mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+        <section className="mb-10 sm:mb-12" aria-labelledby="protocols-heading">
+          <div className="mb-5 flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div className="flex flex-wrap items-baseline gap-2.5">
-              <h2 id="protocols-heading" className="text-2xl font-bold text-white">
+              <h2 id="protocols-heading" className="text-xl sm:text-2xl font-bold text-white">
                 {t.protocols}
               </h2>
-              <span className="font-mono text-sm text-cyan-300">
+              <span className="font-mono text-xs sm:text-sm text-cyan-300 tabular-nums">
                 ({filteredProtocols.length}/{PROTOCOLS.length} {t.protocolsCount})
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(['all', 'workspace', 'ai-loop', 'identity', 'protocol'] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   data-testid={`gspace-cat-${cat}`}
                   onClick={() => setCategory(cat)}
-                  className={`rounded-xl border px-3 py-1.5 font-mono text-xs transition-colors ${
+                  className={`shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 font-mono text-xs transition-colors ${
                     category === cat
                       ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
                       : 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white'
@@ -960,9 +1079,37 @@ export default function HomePage() {
                             <div className="font-mono text-xs text-slate-400">{protocol.layer}</div>
                           </div>
                         </div>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                          {up === false ? t.degraded : protocol.status}
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold ${
+                            !protocol.probeId
+                              ? 'bg-cyan-500/15 text-cyan-200'
+                              : up === true
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : up === false
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-slate-500/20 text-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              !protocol.probeId
+                                ? 'bg-cyan-300'
+                                : up === true
+                                  ? 'bg-emerald-400'
+                                  : up === false
+                                    ? 'bg-rose-400'
+                                    : 'bg-slate-400'
+                            }`}
+                          />
+                          {!protocol.probeId
+                            ? t.portal
+                            : up === true
+                              ? t.live
+                              : up === false
+                                ? t.degraded
+                                : telemetryError
+                                  ? t.unavailable
+                                  : t.checking}
                         </span>
                       </div>
 
@@ -1001,7 +1148,7 @@ export default function HomePage() {
                 return (
                   <div
                     key={probe.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3"
+                    className="flex flex-col items-stretch justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-3 min-[420px]:flex-row min-[420px]:items-center"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-white">{probe.label}</div>
@@ -1053,21 +1200,31 @@ export default function HomePage() {
             </h3>
             <div className="space-y-3 text-sm">
               {[
-                { name: 'L1 Identity (AxiomID & OpenID)', ok: centerboardData ? !gatewayDegraded : true },
-                { name: 'L2 Security (AIP Zero-Key & PiVerify)', ok: skillUp('aip_tok_issue') ?? true },
-                { name: 'L3 Protocol & Forge (PPP & Harness)', ok: skillUp('ppp_usb_pack') ?? true },
-                { name: 'L4 Skills & MCP (Al-Mizan Router)', ok: skillUp('pi_kyc_verify') ?? true },
-                { name: 'L5 Memory (7-Layer WikiGraph)', ok: skillUp('memory_recall') ?? true },
-                { name: 'L6/L7 Loop (Learn · Earn · Gspace)', ok: skillUp('pi_wallet_pay') ?? true },
+                { name: 'L1 Identity (AxiomID & OpenID)', ok: centerboardData ? !gatewayDegraded : null },
+                { name: 'L2 Security (AIP Zero-Key & PiVerify)', ok: skillUp('aip_tok_issue') },
+                { name: 'L3 Protocol & Forge (PPP & Harness)', ok: skillUp('ppp_usb_pack') },
+                { name: 'L4 Skills & MCP (Al-Mizan Router)', ok: skillUp('pi_kyc_verify') },
+                { name: 'L5 Memory (7-Layer WikiGraph)', ok: skillUp('memory_recall') },
+                { name: 'L6/L7 Loop (Learn · Earn · Gspace)', ok: skillUp('pi_wallet_pay') },
               ].map((layer) => (
                 <div key={layer.name} className="flex items-center justify-between gap-2 border-b border-white/5 pb-2">
-                  <span className="text-slate-300">{layer.name}</span>
+                  <span className="min-w-0 truncate text-slate-300">{layer.name}</span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] ${
-                      layer.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] ${
+                      layer.ok === true
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : layer.ok === false
+                          ? 'bg-rose-500/20 text-rose-300'
+                          : 'bg-slate-500/20 text-slate-300'
                     }`}
                   >
-                    {layer.ok ? 'OPERATIONAL' : 'DEGRADED'}
+                    {layer.ok === true
+                      ? 'OPERATIONAL'
+                      : layer.ok === false
+                        ? 'DEGRADED'
+                        : telemetryError
+                          ? 'UNAVAILABLE'
+                          : 'CHECKING'}
                   </span>
                 </div>
               ))}
@@ -1076,7 +1233,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-white/10 bg-[#030712]/90 py-6">
+      <footer className="relative z-10 border-t border-white/10 bg-[#030712]/90 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-400 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-mono text-white">PAI Gspace v3.0.0</span>
