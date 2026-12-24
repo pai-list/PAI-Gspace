@@ -53,3 +53,5 @@ worker/
 # Build caches & local agent feedback
 *.tsbuildinfo
 .feedback/
+scripts/.feedback.log
+*.log
