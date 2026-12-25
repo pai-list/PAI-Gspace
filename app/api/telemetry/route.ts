@@ -9,7 +9,7 @@ const PROBES = [
   { id: "aip_tok_issue", name: "AIP Zero-Key Vault", layer: "L2 Security", color: "#c084fc", url: "https://aip.axiomid.app" },
   { id: "memory_recall", name: "7-Layer Memory Graph", layer: "L5 Memory", color: "#38bdf8", url: "https://mcp.axiomid.app/api/telemetry" },
   { id: "ppp_usb_pack", name: "PPP USB Wire Formatter", layer: "L3 Protocol", color: "#f43f5e", url: "https://ppp.axiomid.app" },
-  { id: "gateway_health", name: "Full Gateway", layer: "L1 Edge", color: "#8b5cf6", url: "https://axiomid.app" },
+  { id: "gateway_health", name: "Full Gateway", layer: "L1 Edge", color: "#8b5cf6", url: "https://axiomid.app/api/healthz" },
 ];
 
 interface ProbeResult {
@@ -19,7 +19,7 @@ interface ProbeResult {
   json?: unknown;
 }
 
-async function probe(url: string, timeoutMs = 3000, parseJson = false): Promise<ProbeResult> {
+async function probe(url: string, timeoutMs = 1800, parseJson = false): Promise<ProbeResult> {
   const start = Date.now();
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), method: "GET", cache: "no-store" });
@@ -32,7 +32,7 @@ async function probe(url: string, timeoutMs = 3000, parseJson = false): Promise<
 
 export async function GET() {
   const results = await Promise.all(
-    PROBES.map((p, idx) => probe(p.url, 3000, idx === 3)),
+    PROBES.map((p, idx) => probe(p.url, 1800, idx === 3)),
   );
 
   const mcpPayload = results[3]?.json as {
@@ -80,6 +80,6 @@ export async function GET() {
       skills,
       timestamp: new Date().toISOString(),
     },
-    { headers: { "Cache-Control": "no-store" } },
+    { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=45" } },
   );
 }
