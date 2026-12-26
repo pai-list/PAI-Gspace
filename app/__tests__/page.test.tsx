@@ -10,7 +10,7 @@ describe('PAI Gspace Global Workspace Test Suite', () => {
 
   it('defines all 16 live ecosystem protocol portals across 4 categories', () => {
     const expectedPortals = [
-      'https://www.axiomid.app',
+      'https://axiomid.app',
       'https://harness.axiomid.app',
       'https://memory.axiomid.app',
       'https://skills.axiomid.app',
@@ -68,5 +68,9 @@ describe('PAI Gspace Global Workspace Test Suite', () => {
     expect(pageSource).not.toContain('!gatewayDegraded : true');
     expect(pageSource).toContain("params.has('embed')");
     expect(pageSource).toContain('AURA_LANG_CHANGE');
+    expect(pageSource).toContain('font-[family-name:var(--font-arabic)]');
+    expect(pageSource).toContain('new AbortController()');
+    expect(pageSource).toContain("document.visibilityState === 'hidden'");
+    expect(pageSource).toContain("id: 'aip-token', method: 'POST'");
   });
 });
