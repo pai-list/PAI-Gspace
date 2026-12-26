@@ -1,7 +1,6 @@
 import React, { type ReactNode } from 'react'
 import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Sans_Arabic, JetBrains_Mono, Space_Grotesk } from 'next/font/google'
-import { ThemeProvider } from 'next-themes'
 import './globals.css'
 
 const grotesk = Space_Grotesk({
@@ -46,7 +45,7 @@ export const metadata: Metadata = {
     'MCP',
     'Edge Telemetry',
   ],
-  authors: [{ name: 'PAI Universe', url: 'https://www.axiomid.app' }],
+  authors: [{ name: 'PAI Universe', url: 'https://axiomid.app' }],
   creator: 'PAI Universe',
   publisher: 'PAI Universe',
   manifest: '/manifest.webmanifest',
@@ -114,9 +113,7 @@ export default function RootLayout({
       <body
         className={`${grotesk.variable} ${jetBrainsMono.variable} ${ibmPlexArabic.variable} antialiased bg-[#030712] text-slate-100 min-h-screen`}
       >
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-          {children}
-        </ThemeProvider>
+        {children}
       </body>
     </html>
   )

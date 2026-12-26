@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 
 type Locale = 'en' | 'ar' | 'zh' | 'hi';
@@ -31,7 +31,7 @@ interface ProtocolItem {
 
 const PROTOCOLS: readonly ProtocolItem[] = [
   {
-    href: 'https://www.axiomid.app',
+    href: 'https://axiomid.app',
     code: 'AURA',
     category: 'workspace',
     color: 'cyan',
@@ -271,12 +271,14 @@ const MONITORED_SKILLS = [
 ] as const;
 
 const INTERACTIVE_PROBES = [
-  { id: 'gwt-telemetry', label: 'GWT Edge Telemetry', method: 'GET', endpoint: '/api/telemetry', externalHref: 'https://gspace.axiomid.app/api/telemetry' },
-  { id: 'hub-health', label: 'Protocol Index Health', method: 'GET', endpoint: 'https://index.axiomid.app/health', externalHref: 'https://index.axiomid.app/health' },
-  { id: 'mcp-discovery', label: 'MCP Capability Manifest', method: 'GET', endpoint: 'https://skills.axiomid.app/.well-known/mcp.json', externalHref: 'https://skills.axiomid.app/.well-known/mcp.json' },
-  { id: 'aip-token', label: 'Issue Scoped AIP Token', method: 'GET', endpoint: 'https://aip.axiomid.app/v1/tokens/issue', externalHref: 'https://aip.axiomid.app/v1/tokens/issue' },
-  { id: 'earn-bounties', label: 'Active Pi Bounties Feed', method: 'GET', endpoint: 'https://earn.axiomid.app/v1/bounties', externalHref: 'https://earn.axiomid.app/v1/bounties' },
+  { id: 'gwt-telemetry', method: 'GET', endpoint: '/api/telemetry', externalHref: 'https://gspace.axiomid.app/api/telemetry' },
+  { id: 'hub-health', method: 'GET', endpoint: 'https://index.axiomid.app/health', externalHref: 'https://index.axiomid.app/health' },
+  { id: 'mcp-discovery', method: 'GET', endpoint: 'https://skills.axiomid.app/.well-known/mcp.json', externalHref: 'https://skills.axiomid.app/.well-known/mcp.json' },
+  { id: 'aip-token', method: 'POST', endpoint: 'https://aip.axiomid.app/v1/tokens/issue', externalHref: 'https://aip.axiomid.app/v1/tokens/issue' },
+  { id: 'earn-bounties', method: 'GET', endpoint: 'https://earn.axiomid.app/v1/bounties', externalHref: 'https://earn.axiomid.app/v1/bounties' },
 ] as const;
+
+type ProbeId = (typeof INTERACTIVE_PROBES)[number]['id'];
 
 const CATEGORY_LABELS: Record<Locale, Record<ProtocolCategory, string>> = {
   en: { all: 'All (16)', workspace: 'Workspace', 'ai-loop': 'AI Loop', identity: 'Identity & Security', protocol: 'Protocol & Mesh' },
@@ -290,15 +292,40 @@ const COPY: Record<
   {
     title: string;
     subtitle: string;
+    headerSub: string;
+    langAria: string;
+    heroBadge: string;
+    probesUnit: string;
     backToAura: string;
+    backCompact: string;
     syncNow: string;
     syncing: string;
     autoPollOn: string;
     autoPollPaused: string;
+    telemetryUnavailablePrefix: string;
+    telemetryUnavailableSuffix: string;
     searchPlaceholder: string;
     protocols: string;
     skills: string;
+    mountedBadge: string;
     centerboard: string;
+    attentionFocus: string;
+    liveEdgeHealth: string;
+    consciousnessState: string;
+    allSynchronized: string;
+    telemetryUnreachable: string;
+    partialDegradation: string;
+    awaitingFirstProbe: string;
+    activeMeshNodes: string;
+    portalsListedHint: string;
+    targetLabel: string;
+    edgeRtt: string;
+    probeStatusLabel: string;
+    statusAlive: string;
+    statusDown: string;
+    statusOffline: string;
+    statusProbing: string;
+    errorsCol: string;
     latency: string;
     throughput: string;
     errors: string;
@@ -307,6 +334,7 @@ const COPY: Record<
     degraded: string;
     checking: string;
     unavailable: string;
+    operational: string;
     portal: string;
     selectSkill: string;
     protocolsCount: string;
@@ -314,23 +342,54 @@ const COPY: Record<
     now: string;
     openPortal: string;
     probeRunnerTitle: string;
+    liveEdgeVerification: string;
+    probePrefix: string;
+    crossOriginErr: string;
     runProbe: string;
     probing: string;
     noMatches: string;
+    coreMeshLayers: string;
+    probeLabels: Record<ProbeId, string>;
+    layerNames: [string, string, string, string, string, string];
   }
 > = {
   en: {
     title: 'Global Workspace',
     subtitle: 'Real-time Global Workspace Theory (GWT) consciousness bus, edge latency telemetry, and 16-subdomain constellation control plane.',
+    headerSub: 'gspace.axiomid.app · Global Workspace Mesh',
+    langAria: 'Language selector',
+    heroBadge: 'SOUL Protocol · Global Workspace Theory (GWT)',
+    probesUnit: 'probes',
     backToAura: '← AuraOS Desktop',
+    backCompact: '← AuraOS',
     syncNow: 'Sync Telemetry',
     syncing: 'Syncing…',
     autoPollOn: '3s Live Poll',
     autoPollPaused: 'Poll Paused',
+    telemetryUnavailablePrefix: 'Live telemetry unavailable',
+    telemetryUnavailableSuffix: '— displaying last verified state with zero mock fallback.',
     searchPlaceholder: 'Filter 16 *.axiomid.app protocols, layers, or codes…',
     protocols: 'Sovereign Protocol Constellation',
     skills: 'Mounted Skills Inspector',
+    mountedBadge: 'MOUNTED',
     centerboard: 'Centerboard (GWT Consciousness Bus)',
+    attentionFocus: 'Attention Focus',
+    liveEdgeHealth: 'Live Edge Probe Health',
+    consciousnessState: 'Consciousness State',
+    allSynchronized: 'All Probes Synchronized',
+    telemetryUnreachable: 'Telemetry Unreachable',
+    partialDegradation: 'Partial Probe Degradation',
+    awaitingFirstProbe: 'Awaiting First Probe',
+    activeMeshNodes: 'Active Mesh Nodes',
+    portalsListedHint: '16 *.axiomid.app Portals Listed',
+    targetLabel: 'Target',
+    edgeRtt: 'Edge RTT',
+    probeStatusLabel: 'Probe Status',
+    statusAlive: 'ALIVE',
+    statusDown: 'DOWN',
+    statusOffline: 'OFFLINE',
+    statusProbing: 'PROBING',
+    errorsCol: 'Errors',
     latency: 'Avg Edge Latency',
     throughput: 'Active Probes',
     errors: 'Error Rate',
@@ -339,6 +398,7 @@ const COPY: Record<
     degraded: 'DEGRADED',
     checking: 'CHECKING',
     unavailable: 'UNAVAILABLE',
+    operational: 'OPERATIONAL',
     portal: 'PORTAL',
     selectSkill: 'Select a skill to inspect live probe telemetry',
     protocolsCount: 'portals listed',
@@ -346,22 +406,66 @@ const COPY: Record<
     now: 'Pending',
     openPortal: 'Open Portal ↗',
     probeRunnerTitle: 'Interactive Edge Probe Runner',
+    liveEdgeVerification: 'Live Edge Verification',
+    probePrefix: 'Probe',
+    crossOriginErr: 'Cross-origin or network error — click ↗ to open endpoint directly in browser tab.',
     runProbe: 'Run Probe',
     probing: 'Running…',
     noMatches: 'No protocol portals matched your filter.',
+    coreMeshLayers: 'Core Mesh Layers',
+    probeLabels: {
+      'gwt-telemetry': 'GWT Edge Telemetry',
+      'hub-health': 'Protocol Index Health',
+      'mcp-discovery': 'MCP Capability Manifest',
+      'aip-token': 'Issue Scoped AIP Token',
+      'earn-bounties': 'Active Pi Bounties Feed',
+    },
+    layerNames: [
+      'L1 Identity (AxiomID & OpenID)',
+      'L2 Security (AIP Zero-Key & PiVerify)',
+      'L3 Protocol & Forge (PPP & Harness)',
+      'L4 Skills & MCP (Al-Mizan Router)',
+      'L5 Memory (7-Layer WikiGraph)',
+      'L6/L7 Loop (Learn · Earn · Gspace)',
+    ],
   },
   ar: {
     title: 'مساحة العمل العالمية',
     subtitle: 'لوحة مراقبة الوعي الجمعي (GWT) والقياس الحي لزمن الاستجابة وشبكة النطاقات الفرعية الـ 16 عبر كون PAI.',
-    backToAura: '← سطح مكتب AuraOS',
+    headerSub: 'gspace.axiomid.app · شبكة مساحة العمل العالمية',
+    langAria: 'مبدّل اللغة',
+    heroBadge: 'بروتوكول SOUL · نظرية مساحة العمل العالمية (GWT)',
+    probesUnit: 'فحوصات',
+    backToAura: '→ سطح مكتب AuraOS',
+    backCompact: 'AuraOS →',
     syncNow: 'مزامنة القياس',
     syncing: 'جارٍ المزامنة…',
     autoPollOn: 'تحديث كل 3 ث',
     autoPollPaused: 'التحديث متوقف',
+    telemetryUnavailablePrefix: 'تعذّر الوصول للقياس الحي',
+    telemetryUnavailableSuffix: '— يتم عرض آخر حالة موثّقة بدون بيانات وهمية.',
     searchPlaceholder: 'ابحث في 16 بوابة وبروتوكولاً عبر *.axiomid.app…',
     protocols: 'كوكبة البروتوكولات السيادية',
     skills: 'مفتش المهارات المثبتة',
+    mountedBadge: 'مثبّتة',
     centerboard: 'اللوحة المركزية (ناقل الوعي GWT)',
+    attentionFocus: 'تركيز الانتباه',
+    liveEdgeHealth: 'صحة فحوصات الحافة الحية',
+    consciousnessState: 'حالة الوعي',
+    allSynchronized: 'جميع الفحوصات متزامنة',
+    telemetryUnreachable: 'تعذّر الوصول للقياس',
+    partialDegradation: 'تدهور جزئي في الفحوصات',
+    awaitingFirstProbe: 'بانتظار الفحص الأول',
+    activeMeshNodes: 'عُقد الشبكة النشطة',
+    portalsListedHint: '16 بوابة *.axiomid.app مدرجة',
+    targetLabel: 'الهدف',
+    edgeRtt: 'زمن الحافة',
+    probeStatusLabel: 'حالة الفحص',
+    statusAlive: 'نشط',
+    statusDown: 'متوقف',
+    statusOffline: 'غير متصل',
+    statusProbing: 'جارٍ الفحص',
+    errorsCol: 'الأخطاء',
     latency: 'متوسط الاستجابة',
     throughput: 'الفحوصات النشطة',
     errors: 'نسبة الأخطاء',
@@ -370,6 +474,7 @@ const COPY: Record<
     degraded: 'متدهور',
     checking: 'جارٍ الفحص',
     unavailable: 'غير متاح',
+    operational: 'يعمل',
     portal: 'بوابة',
     selectSkill: 'اختر مهارة لفحص قياساتها الحية',
     protocolsCount: 'بوابة مدرجة',
@@ -377,22 +482,66 @@ const COPY: Record<
     now: 'قيد الانتظار',
     openPortal: 'فتح البوابة ↗',
     probeRunnerTitle: 'منفّذ فحوصات الحافة التفاعلي',
+    liveEdgeVerification: 'تحقق حي من الحافة',
+    probePrefix: 'الفحص',
+    crossOriginErr: 'خطأ شبكة أو CORS — اضغط ↗ لفتح نقطة النهاية مباشرة في تبويب جديد.',
     runProbe: 'تشغيل الفحص',
     probing: 'جارٍ الفحص…',
     noMatches: 'لا توجد بوابات مطابقة لبحثك.',
+    coreMeshLayers: 'طبقات الشبكة الأساسية',
+    probeLabels: {
+      'gwt-telemetry': 'قياس GWT على الحافة',
+      'hub-health': 'صحة فهرس البروتوكولات',
+      'mcp-discovery': 'بيان قدرات MCP',
+      'aip-token': 'إصدار رمز AIP مقيّد',
+      'earn-bounties': 'تغذية مهام Pi النشطة',
+    },
+    layerNames: [
+      'L1 الهوية (AxiomID و OpenID)',
+      'L2 الأمان (AIP و PiVerify)',
+      'L3 البروتوكول (PPP و Harness)',
+      'L4 المهارات و MCP (الميزان)',
+      'L5 الذاكرة (WikiGraph 7 طبقات)',
+      'L6/L7 الحلقة (تعلّم · اكسب · Gspace)',
+    ],
   },
   zh: {
     title: '全局工作空间 (Gspace)',
     subtitle: '实时全局工作空间理论 (GWT) 意识总线、边缘延迟遥测与 16 个子域协议控制平面。',
+    headerSub: 'gspace.axiomid.app · 全局工作空间网格',
+    langAria: '语言选择器',
+    heroBadge: 'SOUL 协议 · 全局工作空间理论 (GWT)',
+    probesUnit: '探针',
     backToAura: '← 返回 AuraOS 桌面',
+    backCompact: '← AuraOS',
     syncNow: '同步遥测',
     syncing: '同步中…',
     autoPollOn: '3秒实时轮询',
     autoPollPaused: '轮询已暂停',
+    telemetryUnavailablePrefix: '实时遥测不可用',
+    telemetryUnavailableSuffix: '— 仅展示最近验证状态，零模拟数据。',
     searchPlaceholder: '搜索 16 个 *.axiomid.app 协议、层级或代码…',
     protocols: '主权协议星座网',
     skills: '已挂载技能检查器',
+    mountedBadge: '已挂载',
     centerboard: '中心板 (GWT 意识总线)',
+    attentionFocus: '注意力聚焦',
+    liveEdgeHealth: '实时边缘探针健康度',
+    consciousnessState: '意识状态',
+    allSynchronized: '所有探针已同步',
+    telemetryUnreachable: '遥测不可达',
+    partialDegradation: '部分探针降级',
+    awaitingFirstProbe: '等待首次探测',
+    activeMeshNodes: '活跃网格节点',
+    portalsListedHint: '已列出 16 个 *.axiomid.app 门户',
+    targetLabel: '目标',
+    edgeRtt: '边缘往返',
+    probeStatusLabel: '探针状态',
+    statusAlive: '在线',
+    statusDown: '宕机',
+    statusOffline: '离线',
+    statusProbing: '探测中',
+    errorsCol: '错误数',
     latency: '平均边缘延迟',
     throughput: '活跃探针',
     errors: '错误率',
@@ -401,6 +550,7 @@ const COPY: Record<
     degraded: '降级',
     checking: '探测中',
     unavailable: '不可用',
+    operational: '正常',
     portal: '门户',
     selectSkill: '选择一项技能查看实时探针遥测',
     protocolsCount: '个门户',
@@ -408,22 +558,66 @@ const COPY: Record<
     now: '等待中',
     openPortal: '打开门户 ↗',
     probeRunnerTitle: '交互式边缘探针控制台',
+    liveEdgeVerification: '实时边缘验证',
+    probePrefix: '探针',
+    crossOriginErr: '跨域或网络错误 — 点击 ↗ 在浏览器新标签页直接打开端点。',
     runProbe: '运行探针',
     probing: '探测中…',
     noMatches: '未找到匹配的协议门户。',
+    coreMeshLayers: '核心网格层级',
+    probeLabels: {
+      'gwt-telemetry': 'GWT 边缘遥测',
+      'hub-health': '协议索引健康检查',
+      'mcp-discovery': 'MCP 能力清单',
+      'aip-token': '签发作用域 AIP 令牌',
+      'earn-bounties': '活跃 Pi 悬赏列表',
+    },
+    layerNames: [
+      'L1 身份层 (AxiomID & OpenID)',
+      'L2 安全层 (AIP 零密钥 & PiVerify)',
+      'L3 协议层 (PPP & Harness)',
+      'L4 技能与 MCP (Al-Mizan 路由)',
+      'L5 记忆层 (7 层 WikiGraph)',
+      'L6/L7 闭环 (学习 · 收益 · Gspace)',
+    ],
   },
   hi: {
     title: 'ग्लोबल वर्कस्पेस (Gspace)',
     subtitle: 'रीयल-टाइम ग्लोबल वर्कस्पेस थ्योरी (GWT) चेतना बस, एज लेटेंसी टेलीमेट्री और 16-सबडोमेन नियंत्रण पटल।',
+    headerSub: 'gspace.axiomid.app · ग्लोबल वर्कस्पेस मेश',
+    langAria: 'भाषा चयनकर्ता',
+    heroBadge: 'SOUL प्रोटोकॉल · ग्लोबल वर्कस्पेस थ्योरी (GWT)',
+    probesUnit: 'प्रोब्स',
     backToAura: '← AuraOS डेस्कटॉप',
+    backCompact: '← AuraOS',
     syncNow: 'टेलीमेट्री सिंक',
     syncing: 'सिंक हो रहा है…',
     autoPollOn: '3s लाइव पोल',
     autoPollPaused: 'पोल रुका हुआ',
+    telemetryUnavailablePrefix: 'लाइव टेलीमेट्री अनुपलब्ध',
+    telemetryUnavailableSuffix: '— शून्य मॉक फ़ॉलबैक के साथ अंतिम सत्यापित स्थिति दिखा रहे हैं।',
     searchPlaceholder: '16 *.axiomid.app प्रोटोकॉल या लेयर खोजें…',
     protocols: 'सॉवरेन प्रोटोकॉल तारामंडल',
     skills: 'माउंटेड कौशल निरीक्षक',
+    mountedBadge: 'माउंटेड',
     centerboard: 'सेंटरबोर्ड (GWT चेतना बस)',
+    attentionFocus: 'ध्यान केंद्र',
+    liveEdgeHealth: 'लाइव एज प्रोब स्वास्थ्य',
+    consciousnessState: 'चेतना स्थिति',
+    allSynchronized: 'सभी प्रोब्स सिंक हैं',
+    telemetryUnreachable: 'टेलीमेट्री अप्राप्य',
+    partialDegradation: 'आंशिक प्रोब गिरावट',
+    awaitingFirstProbe: 'पहले प्रोब की प्रतीक्षा',
+    activeMeshNodes: 'सक्रिय मेश नोड्स',
+    portalsListedHint: '16 *.axiomid.app पोर्टल सूचीबद्ध',
+    targetLabel: 'लक्ष्य',
+    edgeRtt: 'एज RTT',
+    probeStatusLabel: 'प्रोब स्थिति',
+    statusAlive: 'सक्रिय',
+    statusDown: 'बंद',
+    statusOffline: 'ऑफ़लाइन',
+    statusProbing: 'जाँच जारी',
+    errorsCol: 'त्रुटियाँ',
     latency: 'औसत एज विलंबता',
     throughput: 'सक्रिय प्रोब्स',
     errors: 'त्रुटि दर',
@@ -432,6 +626,7 @@ const COPY: Record<
     degraded: 'डिग्रेडेड',
     checking: 'जाँच जारी',
     unavailable: 'अनुपलब्ध',
+    operational: 'चालू',
     portal: 'पोर्टल',
     selectSkill: 'लाइव टेलीमेट्री देखने के लिए कौशल चुनें',
     protocolsCount: 'पोर्टल सूचीबद्ध',
@@ -439,9 +634,28 @@ const COPY: Record<
     now: 'प्रतीक्षा',
     openPortal: 'पोर्टल खोलें ↗',
     probeRunnerTitle: 'इंटरैक्टिव एज प्रोब रनर',
+    liveEdgeVerification: 'लाइव एज सत्यापन',
+    probePrefix: 'प्रोब',
+    crossOriginErr: 'क्रॉस-ओरिजिन या नेटवर्क त्रुटि — सीधे खोलने के लिए ↗ क्लिक करें।',
     runProbe: 'प्रोब चलाएं',
     probing: 'चल रहा है…',
     noMatches: 'आपकी खोज से कोई प्रोटोकॉल मेल नहीं खाता।',
+    coreMeshLayers: 'मुख्य मेश परतें',
+    probeLabels: {
+      'gwt-telemetry': 'GWT एज टेलीमेट्री',
+      'hub-health': 'प्रोटोकॉल इंडेक्स स्वास्थ्य',
+      'mcp-discovery': 'MCP क्षमता मैनिफेस्ट',
+      'aip-token': 'स्कोप्ड AIP टोकन जारी करें',
+      'earn-bounties': 'सक्रिय Pi बाउंटी फ़ीड',
+    },
+    layerNames: [
+      'L1 पहचान (AxiomID और OpenID)',
+      'L2 सुरक्षा (AIP और PiVerify)',
+      'L3 प्रोटोकॉल (PPP और Harness)',
+      'L4 कौशल और MCP (Al-Mizan)',
+      'L5 मेमोरी (7-लेयर WikiGraph)',
+      'L6/L7 लूप (सीखें · कमाएं · Gspace)',
+    ],
   },
 };
 
@@ -501,6 +715,13 @@ export default function HomePage() {
 
   const isAr = lang === 'ar';
   const t = COPY[lang];
+  const inFlightRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -523,37 +744,71 @@ export default function HomePage() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const loadTelemetry = useCallback(async () => {
+  const loadTelemetry = useCallback(async (manual = false) => {
+    if (!manual && inFlightRef.current) return;
+    if (manual && abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    inFlightRef.current = true;
     setSyncing(true);
     try {
-      const res = await fetch('/api/telemetry', { cache: 'no-store' });
+      const res = await fetch('/api/telemetry', { cache: 'no-store', signal: controller.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setCenterboardData((await res.json()) as TelemetryPayload);
       setTelemetryError(null);
     } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setTelemetryError(err instanceof Error ? err.message : 'Telemetry endpoint unreachable');
     } finally {
-      setSyncing(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        inFlightRef.current = false;
+        setSyncing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void loadTelemetry();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [loadTelemetry]);
 
   useEffect(() => {
     if (!autoPoll) return;
     const timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
       void loadTelemetry();
     }, 3000);
-    return () => clearInterval(timer);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadTelemetry();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [autoPoll, loadTelemetry]);
 
   const executeInteractiveProbe = useCallback(async (probe: (typeof INTERACTIVE_PROBES)[number]) => {
     setProbeState({ id: probe.id, running: true });
     const t0 = performance.now();
     try {
-      const res = await fetch(probe.endpoint, { cache: 'no-store' });
+      const init: RequestInit =
+        probe.method === 'POST'
+          ? {
+              method: 'POST',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ scope: 'telemetry:read' }),
+            }
+          : { method: probe.method, cache: 'no-store' };
+      const res = await fetch(probe.endpoint, init);
       const latencyMs = Math.round(performance.now() - t0);
       const text = await res.text();
       setProbeState({
@@ -569,10 +824,10 @@ export default function HomePage() {
         running: false,
         status: 0,
         latencyMs: Math.round(performance.now() - t0),
-        preview: 'Cross-origin or network error — click ↗ to open endpoint directly in browser tab.',
+        preview: t.crossOriginErr,
       });
     }
-  }, []);
+  }, [t.crossOriginErr]);
 
   const filteredProtocols = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -636,7 +891,7 @@ export default function HomePage() {
     <div
       dir={isAr ? 'rtl' : 'ltr'}
       className={`relative min-h-screen overflow-x-hidden bg-[#030712] text-slate-100 selection:bg-cyan-500/30 ${
-        isAr ? 'font-[var(--font-arabic)]' : ''
+        isAr ? 'font-[family-name:var(--font-arabic)]' : ''
       }`}
     >
       {/* Ambient Sovereign Aurora Backdrop */}
@@ -674,17 +929,17 @@ export default function HomePage() {
                   </span>
                 </div>
                 <div className="hidden sm:block truncate font-mono text-[11px] text-slate-400">
-                  gspace.axiomid.app · Global Workspace Mesh
+                  {t.headerSub}
                 </div>
               </div>
             </Link>
 
             {!isEmbedded && (
               <a
-                href="https://www.axiomid.app"
+                href="https://axiomid.app"
                 className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 sm:px-3 py-1 font-mono text-[11px] sm:text-xs text-slate-300 transition-colors hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-cyan-200"
               >
-                <span className="sm:hidden">← AuraOS</span>
+                <span className="sm:hidden">{t.backCompact}</span>
                 <span className="hidden sm:inline">{t.backToAura}</span>
               </a>
             )}
@@ -693,7 +948,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void loadTelemetry()}
+              onClick={() => void loadTelemetry(true)}
               disabled={syncing}
               data-testid="gspace-sync-btn"
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 font-mono text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-500/25 disabled:opacity-50"
@@ -706,7 +961,8 @@ export default function HomePage() {
               type="button"
               onClick={() => setAutoPoll((p) => !p)}
               aria-pressed={autoPoll}
-              className={`hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs transition-colors ${
+              data-testid="gspace-autopoll-btn"
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 py-1.5 font-mono text-xs transition-colors ${
                 autoPoll
                   ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
                   : 'border-white/15 bg-white/5 text-slate-400 hover:text-white'
@@ -719,7 +975,7 @@ export default function HomePage() {
             <div
               className="flex items-center gap-0.5 sm:gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5 sm:p-1"
               role="group"
-              aria-label="Language selector"
+              aria-label={t.langAria}
             >
               {(['en', 'ar', 'zh', 'hi'] as const).map((l) => (
                 <button
@@ -746,11 +1002,11 @@ export default function HomePage() {
             className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-sm text-rose-200 backdrop-blur-xl"
           >
             <span className="font-mono text-xs">
-              Live telemetry unavailable ({telemetryError}) — displaying last verified state with zero mock fallback.
+              {t.telemetryUnavailablePrefix} ({telemetryError}) {t.telemetryUnavailableSuffix}
             </span>
             <button
               type="button"
-              onClick={() => void loadTelemetry()}
+              onClick={() => void loadTelemetry(true)}
               className="rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 py-1 font-mono text-xs text-white hover:bg-rose-500/30"
             >
               {t.syncNow}
@@ -763,7 +1019,7 @@ export default function HomePage() {
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-1 font-mono text-xs text-cyan-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>SOUL Protocol · Global Workspace Theory (GWT)</span>
+                <span>{t.heroBadge}</span>
               </div>
               <h1 id="hero-heading" className="text-3xl font-bold tracking-tight text-white sm:text-5xl">
                 {t.title}
@@ -785,7 +1041,7 @@ export default function HomePage() {
                   <span className="text-xl sm:text-2xl font-bold text-white">
                     {probedSkills ? `${upCount}/${probedSkills.length}` : '—'}
                   </span>
-                  {probedSkills && <span className="font-mono text-[11px] text-emerald-400">probes</span>}
+                  {probedSkills && <span className="font-mono text-[11px] text-emerald-400">{t.probesUnit}</span>}
                 </div>
               </div>
               <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-3 sm:p-4 backdrop-blur-xl min-w-0">
@@ -818,7 +1074,7 @@ export default function HomePage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-3">
                   <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-3.5 sm:p-4">
-                    <div className="font-mono text-xs text-cyan-300">Attention Focus</div>
+                    <div className="font-mono text-xs text-cyan-300">{t.attentionFocus}</div>
                     <div className="mt-1 text-2xl sm:text-3xl font-bold text-white tabular-nums">
                       {attentionScore !== null ? `${attentionScore}%` : '—'}
                     </div>
@@ -828,11 +1084,11 @@ export default function HomePage() {
                         style={{ width: `${attentionScore ?? 0}%` }}
                       />
                     </div>
-                    <div className="mt-1.5 font-mono text-[11px] text-slate-400">Live Edge Probe Health</div>
+                    <div className="mt-1.5 font-mono text-[11px] text-slate-400">{t.liveEdgeHealth}</div>
                   </div>
 
                   <div className="rounded-2xl border border-purple-400/25 bg-purple-500/10 p-3.5 sm:p-4">
-                    <div className="font-mono text-xs text-purple-300">Consciousness State</div>
+                    <div className="font-mono text-xs text-purple-300">{t.consciousnessState}</div>
                     <div className="mt-1 text-2xl sm:text-3xl font-bold text-white truncate">
                       {consciousnessState}
                     </div>
@@ -855,23 +1111,23 @@ export default function HomePage() {
                         }`}
                       />
                       {consciousnessState === 'ACTIVE'
-                        ? 'All Probes Synchronized'
+                        ? t.allSynchronized
                         : telemetryError
-                          ? 'Telemetry Unreachable'
+                          ? t.telemetryUnreachable
                           : consciousnessState === 'DEGRADED'
-                            ? 'Partial Probe Degradation'
-                            : 'Awaiting First Probe'}
+                            ? t.partialDegradation
+                            : t.awaitingFirstProbe}
                     </div>
                   </div>
 
                   <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-3.5 sm:p-4">
-                    <div className="font-mono text-xs text-amber-300">Active Mesh Nodes</div>
+                    <div className="font-mono text-xs text-amber-300">{t.activeMeshNodes}</div>
                     <div className="mt-1 text-2xl sm:text-3xl font-bold text-white tabular-nums">
                       {activeMeshNodes !== null && totalProbes !== null
                         ? `${activeMeshNodes} / ${totalProbes}`
                         : '—'}
                     </div>
-                    <div className="mt-3 font-mono text-[11px] text-slate-400">16 *.axiomid.app Portals Listed</div>
+                    <div className="mt-3 font-mono text-[11px] text-slate-400">{t.portalsListedHint}</div>
                   </div>
                 </div>
               </div>
@@ -891,7 +1147,9 @@ export default function HomePage() {
                       {selectedSkillMeta?.layer}
                     </span>
                   </div>
-                  <span className="truncate font-mono text-[11px] text-slate-400">Target: {selectedSkillMeta?.target}</span>
+                  <span className="truncate font-mono text-[11px] text-slate-400">
+                    {t.targetLabel}: {selectedSkillMeta?.target}
+                  </span>
                 </div>
                 {selectedSkillData ? (
                   <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
@@ -899,7 +1157,7 @@ export default function HomePage() {
                       <div className="text-sm sm:text-lg font-bold text-cyan-300 tabular-nums truncate">
                         {selectedSkillData.latency}ms
                       </div>
-                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">Edge RTT</div>
+                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">{t.edgeRtt}</div>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-2.5 min-w-0">
                       <div
@@ -909,15 +1167,15 @@ export default function HomePage() {
                             : 'text-rose-300'
                         }`}
                       >
-                        {selectedSkillData.up !== false && selectedSkillData.errors === 0 ? 'ALIVE' : 'DEGRADED'}
+                        {selectedSkillData.up !== false && selectedSkillData.errors === 0 ? t.statusAlive : t.degraded}
                       </div>
-                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">Probe Status</div>
+                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">{t.probeStatusLabel}</div>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-white/5 p-2 sm:p-2.5 min-w-0">
                       <div className="text-sm sm:text-lg font-bold text-white tabular-nums">
                         {selectedSkillData.errors}
                       </div>
-                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">Errors</div>
+                      <div className="font-mono text-[10px] sm:text-[11px] text-slate-400">{t.errorsCol}</div>
                     </div>
                   </div>
                 ) : (
@@ -933,7 +1191,7 @@ export default function HomePage() {
                   {t.skills} ({MONITORED_SKILLS.length})
                 </h2>
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] sm:text-xs text-emerald-300">
-                  MOUNTED
+                  {t.mountedBadge}
                 </span>
               </div>
               <div className="space-y-2.5">
@@ -976,12 +1234,12 @@ export default function HomePage() {
                           }`}
                         >
                           {up === true
-                            ? '● ALIVE'
+                            ? `● ${t.statusAlive}`
                             : up === false
-                              ? '● DOWN'
+                              ? `● ${t.statusDown}`
                               : telemetryError
-                                ? '● OFFLINE'
-                                : '○ PROBING'}
+                                ? `● ${t.statusOffline}`
+                                : `○ ${t.statusProbing}`}
                         </div>
                       </div>
                     </button>
@@ -1118,7 +1376,7 @@ export default function HomePage() {
 
                     <div className="flex items-center justify-between border-t border-white/10 pt-3 font-mono text-xs">
                       <span className="truncate text-slate-400">{new URL(protocol.href).hostname}</span>
-                      <span className="text-cyan-300 opacity-80 transition-transform group-hover:translate-x-1 group-hover:opacity-100">
+                      <span className="text-cyan-300 opacity-80 transition-transform group-hover:translate-x-1 rtl:group-hover:-translate-x-1 group-hover:opacity-100">
                         {t.openPortal}
                       </span>
                     </div>
@@ -1139,20 +1397,23 @@ export default function HomePage() {
               <h2 id="probe-console-heading" className="text-lg font-semibold text-white">
                 {t.probeRunnerTitle}
               </h2>
-              <span className="font-mono text-xs text-cyan-300">Live Edge Verification</span>
+              <span className="font-mono text-xs text-cyan-300">{t.liveEdgeVerification}</span>
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {INTERACTIVE_PROBES.map((probe) => {
                 const isCurrent = probeState?.id === probe.id;
+                const probeLabel = t.probeLabels[probe.id];
                 return (
                   <div
                     key={probe.id}
                     className="flex flex-col items-stretch justify-between gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-3 min-[420px]:flex-row min-[420px]:items-center"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-white">{probe.label}</div>
-                      <div className="truncate font-mono text-[11px] text-slate-400">{probe.endpoint}</div>
+                      <div className="truncate text-sm font-medium text-white">{probeLabel}</div>
+                      <div className="truncate font-mono text-[11px] text-slate-400">
+                        {probe.method} {probe.endpoint}
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
@@ -1168,7 +1429,7 @@ export default function HomePage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 font-mono text-xs text-slate-300 hover:bg-white/10"
-                        aria-label={`Open ${probe.label} in new tab`}
+                        aria-label={`Open ${probeLabel} in new tab`}
                       >
                         ↗
                       </a>
@@ -1181,7 +1442,7 @@ export default function HomePage() {
             {probeState && !probeState.running && (
               <div className="mt-4 rounded-xl border border-cyan-400/25 bg-slate-950/90 p-3.5 font-mono text-xs">
                 <div className="mb-2 flex items-center justify-between text-cyan-300">
-                  <span>Probe: {probeState.id}</span>
+                  <span>{t.probePrefix}: {probeState.id}</span>
                   <span>
                     HTTP {probeState.status} · {probeState.latencyMs}ms
                   </span>
@@ -1196,16 +1457,16 @@ export default function HomePage() {
           <div className="rounded-2xl border border-white/10 bg-slate-900/75 p-6 backdrop-blur-xl">
             <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-white">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Core Mesh Layers
+              {t.coreMeshLayers}
             </h3>
             <div className="space-y-3 text-sm">
               {[
-                { name: 'L1 Identity (AxiomID & OpenID)', ok: centerboardData ? !gatewayDegraded : null },
-                { name: 'L2 Security (AIP Zero-Key & PiVerify)', ok: skillUp('aip_tok_issue') },
-                { name: 'L3 Protocol & Forge (PPP & Harness)', ok: skillUp('ppp_usb_pack') },
-                { name: 'L4 Skills & MCP (Al-Mizan Router)', ok: skillUp('pi_kyc_verify') },
-                { name: 'L5 Memory (7-Layer WikiGraph)', ok: skillUp('memory_recall') },
-                { name: 'L6/L7 Loop (Learn · Earn · Gspace)', ok: skillUp('pi_wallet_pay') },
+                { name: t.layerNames[0], ok: centerboardData ? !gatewayDegraded : null },
+                { name: t.layerNames[1], ok: skillUp('aip_tok_issue') },
+                { name: t.layerNames[2], ok: skillUp('ppp_usb_pack') },
+                { name: t.layerNames[3], ok: skillUp('pi_kyc_verify') },
+                { name: t.layerNames[4], ok: skillUp('memory_recall') },
+                { name: t.layerNames[5], ok: skillUp('pi_wallet_pay') },
               ].map((layer) => (
                 <div key={layer.name} className="flex items-center justify-between gap-2 border-b border-white/5 pb-2">
                   <span className="min-w-0 truncate text-slate-300">{layer.name}</span>
@@ -1219,12 +1480,12 @@ export default function HomePage() {
                     }`}
                   >
                     {layer.ok === true
-                      ? 'OPERATIONAL'
+                      ? t.operational
                       : layer.ok === false
-                        ? 'DEGRADED'
+                        ? t.degraded
                         : telemetryError
-                          ? 'UNAVAILABLE'
-                          : 'CHECKING'}
+                          ? t.unavailable
+                          : t.checking}
                   </span>
                 </div>
               ))}
@@ -1243,8 +1504,8 @@ export default function HomePage() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4 font-mono text-xs">
-            <a href="https://www.axiomid.app" className="hover:text-cyan-300 transition-colors">
-              www.axiomid.app
+            <a href="https://axiomid.app" className="hover:text-cyan-300 transition-colors">
+              axiomid.app
             </a>
             <a href="https://index.axiomid.app" className="hover:text-cyan-300 transition-colors">
               index.axiomid.app
